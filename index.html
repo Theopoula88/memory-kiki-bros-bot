@@ -226,7 +226,10 @@
     <div class="bilder" id="fensterBilder"></div>
     <p id="fensterText"></p>
     <p id="fensterTextGr" lang="el" class="gr-text"></p>
-    <button class="knopf haupt" id="nochmal">Nochmal spielen<span class="gr" lang="el">Ξανά</span></button>
+    <div class="leiste">
+      <button class="knopf haupt" id="nochmal">Nochmal spielen<span class="gr" lang="el">Ξανά</span></button>
+      <button class="knopf" id="schliessen">Beenden<span class="gr" lang="el">Τέλος</span></button>
+    </div>
   </div>
 </div>
 
@@ -590,6 +593,17 @@
   document.getElementById("modusZweit").addEventListener("click", () => setzeModus("zweit"));
   document.getElementById("neuKnopf").addEventListener("click", neuesSpiel);
   document.getElementById("nochmal").addEventListener("click", neuesSpiel);
+
+  // Fenster schließen: Spiel ist beendet, das fertige Brett bleibt sichtbar
+  function schliessen() {
+    fenster.classList.remove("sichtbar");
+    document.getElementById("feierBild").className = "";      // Tanzen/Bellen stoppen
+    document.getElementById("neuKnopf").focus();
+  }
+  document.getElementById("schliessen").addEventListener("click", schliessen);
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && fenster.classList.contains("sichtbar")) schliessen();
+  });
   document.querySelectorAll(".knopf.stufe").forEach(k => k.addEventListener("click", () => {
     stufe = k.dataset.stufe;
     document.querySelectorAll(".knopf.stufe").forEach(x => x.classList.toggle("aktiv", x === k));
