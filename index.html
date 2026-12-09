@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kiki.bros.bot – Memory</title>
+<meta name="claude:search" content="Ein Memory-Spiel (Paare finden, Konzentrationsspiel) aus der kiki.bros.bot-Welt. Man deckt Karten mit gezeichneten Figuren auf – Kiki, Mick, Joti, Roboter Biskoti, Tante Joanna und Hund Alfi, Laptop und zweiten Bildern von Joti, Kiki und Mick – und sucht die Paare, in drei Schwierigkeitsgraden, mit leiser Spieluhr-Melodie zum Einschalten, allein gegen die Uhr oder zu zweit. Lila Kartenrücken mit Stern, helles Lila-Blau als Hintergrund.">
+<style>
+  /* VOICE: verspielt, warm, kindgerecht – wie die anderen kiki.bros.bot-Spiele
+     IDEA: ein Kartenspiel auf dem Tisch, lila Kartenrücken mit Biskoti-Stern
+     PICTURE: das Spielbrett selbst mit 12 Karten
+     COLOUR and TYPE: Lila #6a3fd8 + Blau #2563eb + Gelb-Akzent; Baloo 2 für Titel, Segoe/System für Text
+     LAYOUT: Titel, Modus-Schalter, Punktestand, Brett – auf dem Handy untereinander */
+
+  /* ---------- 1. Farben & Grundlayout ---------- */
+  :root {
+    color-scheme: light dark;
+    --lila: #6a3fd8;
+    --blau: #2563eb;
+    --gelb: #ffd84d;
+    --bg: light-dark(#f1ecff, #16112e);
+    --karte: light-dark(#ffffff, #241c4a);
+    --ink: light-dark(#1b1640, #ece8ff);
+    --leise: light-dark(#5b5480, #b7aee6);
+  }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark]  { color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  body {
+    margin: 0; min-height: 100vh; overflow-x: clip;
+    font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+    color: var(--ink); background: var(--bg);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 24px 16px 40px;
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+</head>
+<body>
+
+<!-- ---------- 2. Kopfbereich ---------- -->
+<style>
+  h1 { margin: 0; font: 800 clamp(2rem, 6vw, 2.8rem)/1.05 "Baloo 2", system-ui, sans-serif; color: var(--lila); text-align: center; }
+  :root[data-theme=dark] h1 { color: #b9a2ff; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) h1 { color: #b9a2ff; } }
+  @media (max-width: 600px) { body { padding: 16px 10px 32px; } .knopf { padding: 8px 14px; } }
+  /* Griechische Zeile: immer genau unter dem deutschen Text, etwas kleiner */
+  .gr { display: block; font: 600 .5em/1.2 "Segoe UI", system-ui, sans-serif; opacity: .8; margin-top: 4px; }
+  .untertitel .gr { font-size: .92em; font-weight: 400; margin-top: 2px; }
+  .untertitel { margin: 4px 0 18px; color: var(--leise); text-align: center; }
+</style>
+<header class="kopf">
+<h1>Memory mit kiki.bros.bot<span class="gr" lang="el">Παιχνίδι μνήμης με το kiki.bros.bot</span></h1>
+<p class="untertitel">Finde die Paare: Kiki, Mick, Joti, Biskoti, Tante Joanna, Alfi und mehr.<span class="gr" lang="el">Βρες τα ζευγάρια: Κική, Μικ, Γιώτης, Biskoti, θεία Ιωάννα, Άλφι και άλλα.</span></p>
+
+<!-- ---------- 3. Steuerung: Modus & neues Spiel ---------- -->
+<style>
+  .leiste { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 14px; }
+  .knopf {
+    font: 600 1rem system-ui, sans-serif; min-height: 44px; padding: 8px 18px;
+    border-radius: 999px; border: 2px solid var(--lila); cursor: pointer;
+    background: var(--karte); color: var(--ink);
+  }
+  .knopf { line-height: 1.15; }
+  .knopf .gr { font-size: .72em; margin-top: 2px; }
+  .knopf.aktiv, .knopf.haupt { background: var(--lila); color: #fff; }
+  .knopf.stufe { font-size: .9rem; min-height: 40px; padding: 6px 14px; border-color: var(--blau); }
+  .knopf.stufe.aktiv { background: var(--blau); }
+  .knopf:focus-visible, .karte:focus-visible { outline: 3px solid var(--gelb); outline-offset: 3px; }
+</style>
+<div class="leiste">
+  <button class="knopf aktiv" id="modusAllein">Allein spielen<span class="gr" lang="el">Ένας παίκτης</span></button>
+  <button class="knopf" id="modusZweit">Zu zweit<span class="gr" lang="el">Για δύο</span></button>
+  <button class="knopf haupt" id="neuKnopf">Neues Spiel<span class="gr" lang="el">Νέο παιχνίδι</span></button>
+  <button class="knopf" id="musikKnopf" aria-pressed="false">♪ Musik an<span class="gr" lang="el">Μουσική</span></button>
+</div>
+<div class="leiste" role="group" aria-label="Schwierigkeitsgrad">
+  <button class="knopf stufe" data-stufe="leicht">Leicht · 6 Paare<span class="gr" lang="el">Εύκολο · 6 ζευγάρια</span></button>
+  <button class="knopf stufe aktiv" data-stufe="mittel">Mittel · 10 Paare<span class="gr" lang="el">Μέτριο · 10 ζευγάρια</span></button>
+  <button class="knopf stufe" data-stufe="schwer">Schwer · 24 Paare<span class="gr" lang="el">Δύσκολο · 24 ζευγάρια</span></button>
+</div>
+
+<!-- ---------- 4. Punktestand ---------- -->
+<style>
+  .stand {
+    display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center;
+    min-height: 52px; margin-bottom: 14px; font-weight: 600;
+  }
+  .stand .box { display: flex; align-items: center; gap: 8px; line-height: 1.15; background: var(--karte); border-radius: 14px; padding: 6px 14px; box-shadow: 0 3px 10px rgba(60,40,140,.12); }
+  .stand .box.dran { outline: 3px solid var(--lila); }
+  .stand .box .gr { font-size: .75rem; }
+  .stand .zahl { font: 800 1.3rem "Baloo 2", system-ui, sans-serif; color: var(--blau); margin-left: 4px; }
+</style>
+<div class="stand" id="stand"></div>
+</header>
+
+<!-- ---------- 5. Spielbrett ---------- -->
+<style>
+  .brett {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    /* Laptop: Brett nie höher als der Bildschirm (svh = sichtbare Höhe) */
+    width: min(94vw, 560px);
+    background: var(--lila); padding: 12px; border-radius: 22px;
+    box-shadow: 0 10px 28px rgba(60,40,140,.3);
+  }
+  .brett.breit { grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(94vw, 600px); }
+  .brett.riesig { grid-template-columns: repeat(8, minmax(0, 1fr)); width: min(94vw, 820px); gap: 8px; }
+  @media (max-width: 760px) { .brett.riesig { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  /* Laptop/Tablet quer: Überschrift und Knöpfe links, Brett rechts so groß wie möglich */
+  @media (min-width: 900px) {
+    body { display: grid; grid-template-columns: 330px auto; gap: 32px; justify-content: center; align-items: center; min-height: 100svh; padding: 24px; }
+    .kopf { align-self: center; }
+    .kopf .leiste, .kopf .stand { justify-content: flex-start; }
+    .kopf h1, .kopf .untertitel { text-align: left; }
+    .brett        { width: min(calc(100vw - 420px), calc(100svh - 48px)); }
+    .brett.breit  { width: min(calc(100vw - 420px), calc((100svh - 48px) * 0.9)); }
+    .brett.riesig { width: min(calc(100vw - 420px), calc((100svh - 60px) * 1.0)); }
+  }
+  @media (max-width: 600px) { .karte { aspect-ratio: 4 / 5; } }
+  @media (max-width: 420px) { .brett.breit, .brett.riesig { gap: 7px; } .brett.breit { grid-template-columns: repeat(4, minmax(0, 1fr)); } .brett { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding: 9px; } }
+
+  /* Jede Karte hat eine Vorderseite (Figur) und eine Rückseite (Stern) */
+  .karte {
+    aspect-ratio: 3 / 4; border: none; padding: 0; background: none; cursor: pointer;
+    perspective: 700px;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .innen {
+    position: relative; width: 100%; height: 100%;
+    transition: transform .45s; transform-style: preserve-3d;
+  }
+  .karte.offen .innen, .karte.gefunden .innen { transform: rotateY(180deg); }
+  .seite {
+    position: absolute; inset: 0; border-radius: 14px; backface-visibility: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .ruecken {
+    background: radial-gradient(circle at 50% 40%, #8b66ff 0%, #4d2bb0 75%);
+    border: 3px solid #fff3;
+  }
+  .ruecken svg { width: 52%; }
+  .ruecken span { color: #fff; font: 600 .62rem system-ui, sans-serif; margin-top: 4px; opacity: .85; white-space: nowrap; }
+  .vorne {
+    transform: rotateY(180deg); background: #fff; border: 3px solid #fff; padding: 8px 6px 6px;
+  }
+  .vorne i { color: #5b5480; font: italic 600 .72rem/1.1 system-ui, sans-serif; text-align: center; }
+  /* Viele kleine Karten: Bild und Schrift etwas kleiner, damit beide Namen Platz haben */
+  .brett.riesig .vorne { padding: 4px 3px; }
+  .brett.riesig .vorne img { width: 74%; }
+  .brett.riesig .vorne b { font-size: .68rem; margin-top: 2px; }
+  .brett.riesig .vorne i { font-size: .6rem; }
+  .vorne img { width: 86%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+  .vorne b { color: #1b1640; font: 700 .85rem system-ui, sans-serif; margin-top: 4px; text-align: center; line-height: 1.1; }
+  .brett.ohne-namen .karte:not(.gefunden) .vorne b, .brett.ohne-namen .karte:not(.gefunden) .vorne i { display: none; }
+  .karte.gefunden .vorne { border-color: var(--gelb); box-shadow: 0 0 0 3px var(--gelb); animation: hupf .5s; }
+  @keyframes hupf { 50% { transform: rotateY(180deg) scale(1.08); } }
+</style>
+<div class="brett" id="brett" aria-label="Memory-Spielfeld"></div>
+
+<!-- ---------- 6. Gewinner-Fenster ---------- -->
+<style>
+  .fenster {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(20,12,50,.55); padding: 16px;
+  }
+  .fenster.sichtbar { display: flex; }
+  .fenster > div {
+    background: var(--karte); border-radius: 22px; padding: 24px; max-width: 360px; text-align: center;
+    box-shadow: 0 12px 40px rgba(0,0,0,.3);
+  }
+  .fenster h2 { margin: 0 0 6px; font: 800 1.8rem/1.1 "Baloo 2", system-ui, sans-serif; color: var(--lila); }
+  .fenster .bilder { display: flex; justify-content: center; margin: 10px 0; }
+  .fenster .bilder img { width: 54px; height: 54px; border-radius: 50%; border: 3px solid var(--karte); margin-left: -10px; }
+  .fenster p { margin: 0 0 8px; }
+  .fenster .gr-text { opacity: .8; font-size: .92rem; margin-bottom: 16px; }
+</style>
+<div class="fenster" id="fenster" role="dialog" aria-modal="true">
+  <div>
+    <h2><span id="fensterTitel">Geschafft!</span><span class="gr" lang="el" id="fensterTitelGr">Τα κατάφερες!</span></h2>
+    <div class="bilder" id="fensterBilder"></div>
+    <p id="fensterText"></p>
+    <p id="fensterTextGr" lang="el" class="gr-text"></p>
+    <button class="knopf haupt" id="nochmal">Nochmal spielen<span class="gr" lang="el">Ξανά</span></button>
+  </div>
+</div>
+
+<script>
+{
+  // ---------- 7. Figuren ----------
+  // Für Tante Joanna und Alfi gibt es noch keine Zeichnungen.
+  // Sobald joanna.webp und alfi.webp im Ordner liegen, werden sie automatisch benutzt.
+  // Bis dahin springt ein gezeichneter Platzhalter (SVG) ein.
+  const svg = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+
+  const ersatzJoanna = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="50" fill="#ffe3ec"/>
+    <circle cx="50" cy="22" r="13" fill="#7a3b1e"/>
+    <path d="M18 70 Q14 30 50 26 Q86 30 82 70 Z" fill="#7a3b1e"/>
+    <ellipse cx="50" cy="54" rx="24" ry="27" fill="#f6c9a3"/>
+    <path d="M27 44 Q50 26 73 44 Q60 34 50 35 Q40 34 27 44Z" fill="#7a3b1e"/>
+    <circle cx="41" cy="52" r="3.4" fill="#2b1a10"/><circle cx="59" cy="52" r="3.4" fill="#2b1a10"/>
+    <circle cx="35" cy="62" r="4" fill="#ff9db5" opacity=".6"/><circle cx="65" cy="62" r="4" fill="#ff9db5" opacity=".6"/>
+    <path d="M42 66 Q50 73 58 66" stroke="#b0414f" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="26" cy="62" r="3" fill="#6a3fd8"/><circle cx="74" cy="62" r="3" fill="#6a3fd8"/>
+    <path d="M22 100 Q50 78 78 100Z" fill="#2563eb"/></svg>`);
+
+  const ersatzAlfi = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="50" fill="#dff3e4"/>
+    <ellipse cx="24" cy="46" rx="11" ry="24" fill="#7b4a26" transform="rotate(18 24 46)"/>
+    <ellipse cx="76" cy="46" rx="11" ry="24" fill="#7b4a26" transform="rotate(-18 76 46)"/>
+    <ellipse cx="50" cy="52" rx="25" ry="27" fill="#d9a066"/>
+    <ellipse cx="50" cy="66" rx="15" ry="11" fill="#f3d8b5"/>
+    <ellipse cx="61" cy="45" rx="8" ry="7" fill="#7b4a26"/>
+    <circle cx="40" cy="47" r="3.6" fill="#1b1209"/><circle cx="60" cy="46" r="3.6" fill="#1b1209"/>
+    <ellipse cx="50" cy="60" rx="5.5" ry="4" fill="#1b1209"/>
+    <path d="M50 64 V68 M44 69 Q50 74 56 69" stroke="#1b1209" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M47 72 Q50 81 53 72Z" fill="#ff7a8a"/>
+    <path d="M30 80 Q50 88 70 80" stroke="#e03b3b" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="86" r="4" fill="#ffd84d"/></svg>`);
+
+  const FIGUREN = [
+    { id: "kiki",    name: "Kiki",         gr: "Κική",        bild: "kiki.webp" },
+    { id: "mick",    name: "Mick",         gr: "Μικ",         bild: "mick.webp" },
+    { id: "joti",    name: "Joti",         gr: "Γιώτης",      bild: "joti.webp" },
+    { id: "biskoti", name: "Biskoti",      gr: "Biskoti",     bild: "biskoti.webp" },
+    { id: "joanna",  name: "Tante Joanna", gr: "Θεία Ιωάννα", bild: "joanna.webp", ersatz: ersatzJoanna },
+    { id: "alfi",    name: "Alfi",         gr: "Άλφι",        bild: "alfi.webp",   ersatz: ersatzAlfi },
+    // Ab hier ab „Mittel“: zweite Bilder von Joti, Kiki und Mick – sie sehen den ersten ähnlich, das macht es kniffliger
+    { id: "laptop",  name: "Laptop",       gr: "Λάπτοπ",      bild: "laptop.webp" },
+    { id: "joti2",   name: "Joti",         gr: "Γιώτης",      bild: "joti2.webp" },
+    { id: "kiki2",   name: "Kiki",         gr: "Κική",        bild: "kiki2.webp" },
+    { id: "mick2",   name: "Mick",         gr: "Μικ",         bild: "mick2.webp" },
+    // Ab hier nur bei „Schwer“: dritte Bilder (Küche) und Biskoti vom See
+    { id: "joti3",   name: "Joti",         gr: "Γιώτης",      bild: "joti3.webp" },
+    { id: "kiki3",   name: "Kiki",         gr: "Κική",        bild: "kiki3.webp" },
+    { id: "mick3",   name: "Mick",         gr: "Μικ",         bild: "mick3.webp" },
+    { id: "biskoti2",name: "Biskoti",      gr: "Biskoti",     bild: "biskoti2.webp" },
+    // SUP-Ausflug auf dem See
+    { id: "joti4",   name: "Joti",         gr: "Γιώτης",      bild: "joti4.webp" },
+    { id: "kiki4",   name: "Kiki",         gr: "Κική",        bild: "kiki4.webp" },
+    { id: "mick4",   name: "Mick",         gr: "Μικ",         bild: "mick4.webp" },
+    { id: "biskoti3",name: "Biskoti",      gr: "Biskoti",     bild: "biskoti3.webp" },
+    // Kiki erklärt die Türkamera
+    { id: "joti5",   name: "Joti",         gr: "Γιώτης",      bild: "joti5.webp" },
+    { id: "kiki5",   name: "Kiki",         gr: "Κική",        bild: "kiki5.webp" },
+    { id: "mick5",   name: "Mick",         gr: "Μικ",         bild: "mick5.webp" },
+    { id: "biskoti4",name: "Biskoti",      gr: "Biskoti",     bild: "biskoti4.webp" },
+    { id: "kamera",  name: "Türkamera",    gr: "Κάμερα πόρτας", bild: "tuerkamera.webp" },
+    { id: "handy",   name: "Handy",        gr: "Κινητό",      bild: "handy.webp" }
+  ];
+
+  // Schwierigkeitsgrade: wie viele Paare, wie lange falsche Karten offen bleiben, ob Namen sichtbar sind
+  const STUFEN = {
+    leicht: { paare: 6, zeigeMs: 1400, namen: true  },
+    mittel: { paare: 10, zeigeMs: 1000, namen: true  },
+    schwer: { paare: 24, zeigeMs: 600,  namen: true  }
+  };
+  let stufe = "mittel";
+  let figuren = [];   // die Figuren, die in dieser Runde mitspielen
+
+  // Rückseite: kleiner Stern (wie ein Keks von Biskoti)
+  const STERN = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6l12 30 32 2-25 20 8 31-27-17-27 17 8-31L6 38l32-2z" fill="#ffd84d" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>`;
+
+  // ---------- 8. Spielzustand ----------
+  let modus = "allein";      // "allein" oder "zweit"
+  let karten = [];           // gemischte Liste der 12 Karten
+  let offen = [];            // die bis zu 2 gerade aufgedeckten Karten
+  let gesperrt = false;      // während zwei falsche Karten kurz offen liegen
+  let zuege = 0, paare = 0, start = 0, uhr = null;
+  let dran = 0, punkte = [0, 0];
+
+  const brett = document.getElementById("brett");
+  const stand = document.getElementById("stand");
+  const fenster = document.getElementById("fenster");
+
+  // Bestzeit im Browser merken (klappt nicht überall – dann einfach ohne)
+  const lese = () => { try { return JSON.parse(localStorage.getItem("kbb-memory-best-" + stufe)); } catch (e) { return null; } };
+  const speichere = w => { try { localStorage.setItem("kbb-memory-best-" + stufe, JSON.stringify(w)); } catch (e) {} };
+
+  // Mischen nach Fisher-Yates: jede Reihenfolge ist gleich wahrscheinlich
+  function mischen(liste) {
+    for (let i = liste.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [liste[i], liste[j]] = [liste[j], liste[i]];
+    }
+    return liste;
+  }
+
+  // ---------- 9. Neues Spiel aufbauen ----------
+  function neuesSpiel() {
+    figuren = FIGUREN.slice(0, STUFEN[stufe].paare);
+    brett.classList.toggle("ohne-namen", !STUFEN[stufe].namen);
+    brett.classList.toggle("breit", figuren.length > 8);
+    brett.classList.toggle("riesig", figuren.length > 10);
+    karten = mischen([...figuren, ...figuren].map(f => ({ ...f })));
+    offen = []; gesperrt = false; zuege = 0; paare = 0; dran = 0; punkte = [0, 0];
+    clearInterval(uhr); uhr = null; start = 0;
+    fenster.classList.remove("sichtbar");
+
+    brett.innerHTML = karten.map((k, i) => `
+      <button class="karte" data-i="${i}" aria-label="Verdeckte Karte ${i + 1}">
+        <div class="innen">
+          <div class="seite ruecken">${STERN}<span>kiki.bros.bot</span></div>
+          <div class="seite vorne"><img src="${k.bild}" alt=""><b>${k.name}</b><i lang="el">${k.gr}</i></div>
+        </div>
+      </button>`).join("");
+
+    // Fehlt ein Bild (z. B. joanna.webp), wird der Platzhalter gezeigt
+    brett.querySelectorAll(".karte").forEach(btn => {
+      const k = karten[btn.dataset.i];
+      const img = btn.querySelector("img");
+      img.addEventListener("error", () => { if (k.ersatz && img.src !== k.ersatz) img.src = k.ersatz; }, { once: true });
+    });
+    zeigeStand();
+  }
+
+  // ---------- 10. Karte anklicken ----------
+  brett.addEventListener("click", e => {
+    const btn = e.target.closest(".karte");
+    if (!btn || gesperrt) return;
+    if (btn.classList.contains("offen") || btn.classList.contains("gefunden")) return;
+
+    if (modus === "allein" && !uhr) { start = Date.now(); uhr = setInterval(zeigeStand, 1000); }
+
+    btn.classList.add("offen");
+    btn.setAttribute("aria-label", karten[btn.dataset.i].name);
+    offen.push(btn);
+    if (offen.length < 2) return;
+
+    zuege++;
+    const [a, b] = offen;
+    if (karten[a.dataset.i].id === karten[b.dataset.i].id) {
+      // Paar gefunden!
+      a.classList.add("gefunden"); b.classList.add("gefunden");
+      paare++; punkte[dran]++; offen = [];
+      pling();
+      zeigeStand();
+      if (paare === figuren.length) setTimeout(ende, 600);
+    } else {
+      // Kein Paar: kurz zeigen, dann wieder umdrehen und ggf. Spieler wechseln
+      gesperrt = true;
+      setTimeout(() => {
+        a.classList.remove("offen"); b.classList.remove("offen");
+        a.setAttribute("aria-label", "Verdeckte Karte"); b.setAttribute("aria-label", "Verdeckte Karte");
+        offen = []; gesperrt = false;
+        if (modus === "zweit") dran = 1 - dran;
+        zeigeStand();
+      }, STUFEN[stufe].zeigeMs);
+      zeigeStand();
+    }
+  });
+
+  // ---------- 11. Punktestand anzeigen ----------
+  const sekunden = () => start ? Math.floor((Date.now() - start) / 1000) : 0;
+  const zeit = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+  function zeigeStand() {
+    if (modus === "allein") {
+      const best = lese();
+      stand.innerHTML = `
+        <div class="box">Züge<span class="gr" lang="el">Κινήσεις</span><span class="zahl">${zuege}</span></div>
+        <div class="box">Zeit<span class="gr" lang="el">Χρόνος</span><span class="zahl">${zeit(sekunden())}</span></div>
+        <div class="box">Paare<span class="gr" lang="el">Ζευγάρια</span><span class="zahl">${paare}/${figuren.length}</span></div>
+        ${best ? `<div class="box">Rekord<span class="gr" lang="el">Ρεκόρ</span><span class="zahl">${best.zuege}</span></div>` : ""}`;
+    } else {
+      stand.innerHTML = [0, 1].map(s => `
+        <div class="box ${dran === s ? "dran" : ""}">Spieler ${s + 1}<span class="gr" lang="el">Παίκτης ${s + 1}</span><span class="zahl">${punkte[s]}</span></div>`).join("") +
+        `<div class="box">Paare<span class="gr" lang="el">Ζευγάρια</span><span class="zahl">${paare}/${figuren.length}</span></div>`;
+    }
+  }
+
+  // ---------- 12. Spielende ----------
+  function ende() {
+    clearInterval(uhr);
+    const titel = document.getElementById("fensterTitel");
+    const text = document.getElementById("fensterText");
+    const titelGr = document.getElementById("fensterTitelGr");
+    const textGr = document.getElementById("fensterTextGr");
+    document.getElementById("fensterBilder").innerHTML =
+      [...brett.querySelectorAll(".vorne img")].filter((_, i, a) => a.findIndex(x => x.src === _.src) === i)
+        .map(img => `<img src="${img.src}" alt="">`).join("");
+
+    if (modus === "allein") {
+      const s = sekunden(), best = lese();
+      const rekord = !best || zuege < best.zuege || (zuege === best.zuege && s < best.sek);
+      if (rekord) speichere({ zuege, sek: s });
+      titel.textContent = rekord ? "Neuer Rekord!" : "Geschafft!";
+      text.textContent = `Du hast alle Paare in ${zuege} Zügen und ${zeit(s)} Minuten gefunden. Biskoti backt dir einen Keks!`;
+      titelGr.textContent = rekord ? "Νέο ρεκόρ!" : "Τα κατάφερες!";
+      textGr.textContent = `Βρήκες όλα τα ζευγάρια σε ${zuege} κινήσεις και ${zeit(s)} λεπτά. Ο Biskoti σου ψήνει ένα μπισκότο!`;
+    } else {
+      titel.textContent = punkte[0] === punkte[1] ? "Unentschieden!" : `Spieler ${punkte[0] > punkte[1] ? 1 : 2} gewinnt!`;
+      text.textContent = `Spieler 1: ${punkte[0]} Paare · Spieler 2: ${punkte[1]} Paare. Alfi wedelt vor Freude mit dem Schwanz.`;
+      titelGr.textContent = punkte[0] === punkte[1] ? "Ισοπαλία!" : `Κερδίζει ο παίκτης ${punkte[0] > punkte[1] ? 1 : 2}!`;
+      textGr.textContent = `Παίκτης 1: ${punkte[0]} ζευγάρια · Παίκτης 2: ${punkte[1]} ζευγάρια. Ο Άλφι κουνάει την ουρά του από χαρά.`;
+    }
+    fenster.classList.add("sichtbar");
+    document.getElementById("nochmal").focus();
+  }
+
+  // ---------- 13. Leise Melodie (Web Audio API) ----------
+  // Der Browser erzeugt die Töne selbst – keine Musikdatei nötig.
+  // Browser erlauben Ton erst nach einem Klick, deshalb startet die Musik nur über den Knopf.
+  // Melodie: [Ton als MIDI-Nummer (60 = C), Länge in Schlägen]; 0 = Pause
+  const MELODIE = [
+    [72,1],[76,1],[79,1],[76,1],  [74,1],[77,1],[81,2],
+    [79,1],[76,1],[72,1],[74,1],  [76,3],[0,1],
+    [77,1],[81,1],[79,1],[77,1],  [76,1],[79,1],[84,2],
+    [83,1],[79,1],[77,1],[74,1],  [72,3],[0,1]
+  ];
+  const BASS = [48, 53, 48, 55, 53, 48, 55, 48];   // ein tiefer Ton pro Takt
+  const TEMPO = 84;                                 // Schläge pro Minute
+  const LAUTSTAERKE = 0.06;                         // sehr leise (0 bis 1)
+
+  let audio = null, gesamt = null, musikAn = false, taktgeber = null;
+  let naechsteZeit = 0, notenNr = 0, schlagNr = 0;
+  const hz = midi => 440 * Math.pow(2, (midi - 69) / 12);
+
+  function ton(midi, start, dauer, lautst, form) {
+    const osc = audio.createOscillator(), huelle = audio.createGain();
+    osc.type = form; osc.frequency.value = hz(midi);
+    // weich ein- und ausklingen wie bei einer Spieluhr
+    huelle.gain.setValueAtTime(0, start);
+    huelle.gain.linearRampToValueAtTime(lautst, start + 0.02);
+    huelle.gain.exponentialRampToValueAtTime(0.0001, start + dauer);
+    osc.connect(huelle).connect(gesamt);
+    osc.start(start); osc.stop(start + dauer + 0.05);
+  }
+
+  // Plant immer die nächsten Töne etwas im Voraus, damit die Melodie nicht stockt
+  function planen() {
+    const schlag = 60 / TEMPO;
+    while (naechsteZeit < audio.currentTime + 0.3) {
+      const [midi, laenge] = MELODIE[notenNr];
+      if (midi) ton(midi, naechsteZeit, laenge * schlag * 1.4, 1, "sine");
+      if (schlagNr % 4 === 0) ton(BASS[(schlagNr / 4) % BASS.length], naechsteZeit, schlag * 4, 0.5, "triangle");
+      naechsteZeit += laenge * schlag;
+      schlagNr += laenge;
+      notenNr = (notenNr + 1) % MELODIE.length;
+    }
+  }
+
+  function musikUmschalten() {
+    try {
+      if (!audio) {
+        audio = new (window.AudioContext || window.webkitAudioContext)();
+        gesamt = audio.createGain(); gesamt.gain.value = LAUTSTAERKE; gesamt.connect(audio.destination);
+      }
+      musikAn = !musikAn;
+      if (musikAn) {
+        audio.resume();
+        naechsteZeit = audio.currentTime + 0.1; notenNr = 0; schlagNr = 0;
+        taktgeber = setInterval(planen, 100);
+      } else {
+        clearInterval(taktgeber);
+        audio.suspend();
+      }
+    } catch (e) { musikAn = false; }
+    const k = document.getElementById("musikKnopf");
+    k.innerHTML = musikAn ? '♪ Musik aus<span class="gr" lang="el">Χωρίς μουσική</span>' : '♪ Musik an<span class="gr" lang="el">Μουσική</span>';
+    k.classList.toggle("aktiv", musikAn);
+    k.setAttribute("aria-pressed", musikAn);
+  }
+
+  // Kleines „Pling“, wenn ein Paar gefunden wurde (nur bei eingeschalteter Musik)
+  function pling() {
+    if (!musikAn) return;
+    const t = audio.currentTime;
+    ton(84, t, 0.4, 1.4, "sine"); ton(88, t + 0.1, 0.5, 1.4, "sine");
+  }
+
+  // ---------- 14. Knöpfe ----------
+  document.getElementById("musikKnopf").addEventListener("click", musikUmschalten);
+  // Handy: Wechselst du die App oder den Tab, pausiert die Musik – beim Zurückkommen läuft sie weiter
+  document.addEventListener("visibilitychange", () => {
+    if (!audio || !musikAn) return;
+    if (document.hidden) { clearInterval(taktgeber); audio.suspend(); }
+    else { audio.resume().then(() => { naechsteZeit = audio.currentTime + 0.1; taktgeber = setInterval(planen, 100); }); }
+  });
+  function setzeModus(m) {
+    modus = m;
+    document.getElementById("modusAllein").classList.toggle("aktiv", m === "allein");
+    document.getElementById("modusZweit").classList.toggle("aktiv", m === "zweit");
+    neuesSpiel();
+  }
+  document.getElementById("modusAllein").addEventListener("click", () => setzeModus("allein"));
+  document.getElementById("modusZweit").addEventListener("click", () => setzeModus("zweit"));
+  document.getElementById("neuKnopf").addEventListener("click", neuesSpiel);
+  document.getElementById("nochmal").addEventListener("click", neuesSpiel);
+  document.querySelectorAll(".knopf.stufe").forEach(k => k.addEventListener("click", () => {
+    stufe = k.dataset.stufe;
+    document.querySelectorAll(".knopf.stufe").forEach(x => x.classList.toggle("aktiv", x === k));
+    neuesSpiel();
+  }));
+
+  neuesSpiel();
+}
+</script>
+</body>
+</html>
