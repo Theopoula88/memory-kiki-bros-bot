@@ -173,11 +173,56 @@
   .fenster .bilder { display: flex; justify-content: center; margin: 10px 0; }
   .fenster .bilder img { width: 54px; height: 54px; border-radius: 50%; border: 3px solid var(--karte); margin-left: -10px; }
   .fenster p { margin: 0 0 8px; }
+
+  /* ---------- Feier-Auftritt am Spielende ---------- */
+  .feier { position: relative; height: 150px; display: flex; align-items: flex-end; justify-content: center; margin-top: 6px; }
+  .feier img { width: 112px; height: 112px; border-radius: 50%; border: 4px solid var(--gelb); background: #fff; transform-origin: 50% 100%; }
+  .blase {
+    position: absolute; top: 0; left: 50%; transform: translateX(14px);
+    background: #fff; color: #1b1640; border: 2px solid var(--lila); border-radius: 14px;
+    padding: 4px 10px; font: 800 1rem/1.1 "Baloo 2", system-ui, sans-serif; white-space: nowrap;
+    opacity: 0; transition: opacity .2s;
+  }
+  .blase.sichtbar { opacity: 1; animation: wackel .3s 6; }
+  .feier-text { font-weight: 700; color: var(--lila); }
+  .feier-text span { display: block; font-weight: 600; font-size: .9rem; opacity: .8; }
+
+  /* Tanzen: hin und her kippen und hüpfen */
+  .feier img.tanzen  { animation: tanzen .8s ease-in-out infinite; }
+  @keyframes tanzen {
+    0%, 100% { transform: rotate(0) translateY(0); }
+    25% { transform: rotate(-14deg) translateY(-14px); }
+    50% { transform: rotate(0) translateY(0); }
+    75% { transform: rotate(14deg) translateY(-14px); }
+  }
+  /* Bellen: kurz nach vorne „schnappen“ */
+  .feier img.bellen  { animation: bellen .5s ease-in-out infinite; }
+  @keyframes bellen { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.15) translateY(-6px); } 50% { transform: scale(.96); } }
+  /* Winken: Kopf neigen, dazu eine winkende Hand */
+  .feier img.winken  { animation: neigen 1.2s ease-in-out infinite; }
+  @keyframes neigen { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+  .hand { position: absolute; right: calc(50% - 92px); bottom: 70px; font-size: 2.2rem; transform-origin: 70% 90%; animation: winken .5s ease-in-out infinite alternate; }
+  @keyframes winken { from { transform: rotate(-25deg); } to { transform: rotate(25deg); } }
+  /* Hüften kreisen: auf einer Kreisbahn bewegen */
+  .feier img.kreisen { animation: kreisen 1.1s linear infinite; }
+  @keyframes kreisen {
+    0%   { transform: translate(18px, 0) rotate(6deg); }
+    25%  { transform: translate(0, -10px) rotate(0); }
+    50%  { transform: translate(-18px, 0) rotate(-6deg); }
+    75%  { transform: translate(0, 8px) rotate(0); }
+    100% { transform: translate(18px, 0) rotate(6deg); }
+  }
+  @keyframes wackel { 50% { transform: translateX(14px) rotate(-4deg); } }
   .fenster .gr-text { opacity: .8; font-size: .92rem; margin-bottom: 16px; }
 </style>
 <div class="fenster" id="fenster" role="dialog" aria-modal="true">
   <div>
     <h2><span id="fensterTitel">Geschafft!</span><span class="gr" lang="el" id="fensterTitelGr">Τα κατάφερες!</span></h2>
+    <div class="feier" id="feier">
+      <div class="blase" id="feierBlase"></div>
+      <img id="feierBild" alt="">
+    </div>
+    <p class="feier-text" id="feierText"></p>
     <div class="bilder" id="fensterBilder"></div>
     <p id="fensterText"></p>
     <p id="fensterTextGr" lang="el" class="gr-text"></p>
@@ -370,6 +415,62 @@
     }
   }
 
+  // ---------- 11b. Feier-Auftritte am Spielende ----------
+  // Am Ende tritt zufällig eine Figur auf. art = welche Animation (CSS-Klasse)
+  const AUFTRITTE = [
+    { bild: "alfi.webp",    art: "bellen",  blase: "Wuff wuff! · Γαβ γαβ!", de: "Alfi bellt vor Freude!",        gr: "Ο Άλφι γαβγίζει από χαρά!" },
+    { bild: "kiki.webp",    art: "tanzen",  de: "Kiki tanzt!",                  gr: "Η Κική χορεύει!" },
+    { bild: "joti.webp",    art: "tanzen",  de: "Joti tanzt!",                  gr: "Ο Γιώτης χορεύει!" },
+    { bild: "joanna.webp",  art: "tanzen",  de: "Tante Joanna tanzt!",          gr: "Η θεία Ιωάννα χορεύει!" },
+    { bild: "biskoti.webp", art: "winken",  de: "Biskoti winkt dir zu!",        gr: "Ο Biskoti σου κουνάει το χέρι!" },
+    { bild: "mick.webp",    art: "kreisen", de: "Mick lässt die Hüften kreisen!", gr: "Ο Μικ κουνάει τους γοφούς του!" }
+  ];
+
+  // Bellen mit der Web Audio API: zwei kurze, tiefe „Wuff“-Töne
+  function bellen() {
+    try {
+      if (!audio) {
+        audio = new (window.AudioContext || window.webkitAudioContext)();
+        gesamt = audio.createGain(); gesamt.gain.value = LAUTSTAERKE; gesamt.connect(audio.destination);
+      }
+      audio.resume();
+      [0, 0.35, 1.2, 1.55].forEach(v => {
+        const t = audio.currentTime + v;
+        const osc = audio.createOscillator(), h = audio.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(420, t);                     // Ton fällt schnell ab = „Wuff“
+        osc.frequency.exponentialRampToValueAtTime(140, t + 0.16);
+        h.gain.setValueAtTime(0, t);
+        h.gain.linearRampToValueAtTime(2.5, t + 0.02);
+        h.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        osc.connect(h).connect(gesamt); osc.start(t); osc.stop(t + 0.25);
+      });
+    } catch (e) {}
+  }
+
+  function feiern() {
+    const a = AUFTRITTE[Math.floor(Math.random() * AUFTRITTE.length)];
+    const bild = document.getElementById("feierBild");
+    const blase = document.getElementById("feierBlase");
+    const feier = document.getElementById("feier");
+    feier.querySelector(".hand")?.remove();
+    bild.className = "";
+    bild.src = a.bild;
+    void bild.offsetWidth;            // Trick: Animation startet sauber neu
+    bild.className = a.art;
+    blase.textContent = a.blase || "";
+    blase.classList.toggle("sichtbar", !!a.blase);
+    if (a.art === "winken") {
+      const hand = document.createElement("div");
+      hand.className = "hand"; hand.textContent = "👋"; hand.setAttribute("aria-hidden", "true");
+      feier.appendChild(hand);
+    }
+    const t = document.getElementById("feierText");
+    t.textContent = a.de;
+    const g = document.createElement("span"); g.lang = "el"; g.textContent = a.gr; t.appendChild(g);
+    if (a.art === "bellen") bellen();
+  }
+
   // ---------- 12. Spielende ----------
   function ende() {
     clearInterval(uhr);
@@ -395,6 +496,7 @@
       titelGr.textContent = punkte[0] === punkte[1] ? "Ισοπαλία!" : `Κερδίζει ο παίκτης ${punkte[0] > punkte[1] ? 1 : 2}!`;
       textGr.textContent = `Παίκτης 1: ${punkte[0]} ζευγάρια · Παίκτης 2: ${punkte[1]} ζευγάρια. Ο Άλφι κουνάει την ουρά του από χαρά.`;
     }
+    feiern();
     fenster.classList.add("sichtbar");
     document.getElementById("nochmal").focus();
   }
