@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>kiki.bros.bot – Memory</title>
-<meta name="claude:search" content="Ein Memory-Spiel (Paare finden, Konzentrationsspiel) aus der kiki.bros.bot-Welt. Man deckt Karten mit gezeichneten Figuren auf – Kiki, Mick, Joti, Roboter Biskoti, Tante Joanna und Hund Alfi, Laptop und zweiten Bildern von Joti, Kiki und Mick – und sucht die Paare, in drei Schwierigkeitsgraden, mit leiser Spieluhr-Melodie zum Einschalten, allein gegen die Uhr oder zu zweit. Lila Kartenrücken mit Stern, helles Lila-Blau als Hintergrund.">
+  <script src="https://theopoula88.github.io/kiki-bros-bot/rechtliches.js" defer></script>
+<title>kiki.bros.bot – Kikis Pärchenspiel</title>
+<meta name="claude:search" content="Ein Pärchen (Paare finden, Konzentrationsspiel) aus der kiki.bros.bot-Welt. Man deckt Karten mit gezeichneten Figuren auf – Kiki, Mick, Joti, Roboter Biskoti, Tante Joanna und Hund Alfi, Laptop und zweiten Bildern von Joti, Kiki und Mick – und sucht die Paare, in drei Schwierigkeitsgraden, mit leiser Spieluhr-Melodie zum Einschalten, allein gegen die Uhr oder zu zweit. Lila Kartenrücken mit Stern, helles Lila-Blau als Hintergrund.">
 <style>
   /* VOICE: verspielt, warm, kindgerecht – wie die anderen kiki.bros.bot-Spiele
      IDEA: ein Kartenspiel auf dem Tisch, lila Kartenrücken mit Biskoti-Stern
@@ -51,7 +52,7 @@
   .untertitel { margin: 4px 0 18px; color: var(--leise); text-align: center; }
 </style>
 <header class="kopf">
-<h1>Memory mit kiki.bros.bot<span class="gr" lang="el">Παιχνίδι μνήμης με το kiki.bros.bot</span></h1>
+<h1>Kikis Pärchenspiel mit kiki.bros.bot<span class="gr" lang="el">Παιχνίδι μνήμης με το kiki.bros.bot</span></h1>
 <p class="untertitel">Finde die Paare: Kiki, Mick, Joti, Biskoti, Tante Joanna, Alfi und mehr.<span class="gr" lang="el">Βρες τα ζευγάρια: Κική, Μικ, Γιώτης, Biskoti, θεία Ιωάννα, Άλφι και άλλα.</span></p>
 
 <!-- ---------- 3. Steuerung: Modus & neues Spiel ---------- -->
@@ -156,7 +157,7 @@
   .karte.gefunden .vorne { border-color: var(--gelb); box-shadow: 0 0 0 3px var(--gelb); animation: hupf .5s; }
   @keyframes hupf { 50% { transform: rotateY(180deg) scale(1.08); } }
 </style>
-<div class="brett" id="brett" aria-label="Memory-Spielfeld"></div>
+<div class="brett" id="brett" aria-label="Pärchen"></div>
 
 <!-- ---------- 6. Gewinner-Fenster ---------- -->
 <style>
